@@ -1,0 +1,21 @@
+name: node-failure
+description: Stop one kind worker node (docker stop) and bring it back.
+hypothesis: >
+  With replicas spread over three workers and 30s eviction tolerations, losing one node
+  keeps the user-facing SLOs within budget and the pods come back after the node returns.
+tags: [node, failure]
+namespace: chaos-lab
+chaos:
+  type: script
+  inject: [bash, scripts/node-failure.sh, inject]
+  recover: [bash, scripts/node-failure.sh, recover]
+phases:
+  steady_seconds: 60
+  chaos_seconds: 150
+  recovery_seconds: 90
+abort:
+  error_ratio_above: 0.5
+slos:
+  - {name: availability, objective: 99.0}
+  - {name: latency-p95, objective: 1.5}
+  - {name: full-fidelity, gate: false}

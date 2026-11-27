@@ -1,0 +1,6 @@
+# Anything that can break things on purpose deserves an owner's review.
+/chaos/        @biagasparino
+/experiments/  @biagasparino
+/slo/          @biagasparino
+/runner/       @biagasparino
+/.github/      @biagasparino

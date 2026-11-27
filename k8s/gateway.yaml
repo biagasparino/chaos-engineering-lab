@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: chaos-lab
+  labels: {app.kubernetes.io/name: gateway, app.kubernetes.io/part-of: chaos-lab}
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: gateway}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: gateway, app.kubernetes.io/part-of: chaos-lab}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: gateway}
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30}
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: gateway
+          image: chaos-lab/shop:local
+          imagePullPolicy: IfNotPresent
+          command: [uvicorn, shop.gateway:app, --host, 0.0.0.0, --port, "8000"]
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: INVENTORY_URL, value: "http://inventory:8000"}
+            - {name: INVENTORY_TIMEOUT_SECONDS, value: "0.5"}
+            - {name: INVENTORY_RETRIES, value: "2"}
+          readinessProbe: {httpGet: {path: /health/ready, port: http}, periodSeconds: 3, failureThreshold: 2}
+          livenessProbe: {httpGet: {path: /health/live, port: http}, periodSeconds: 10, failureThreshold: 3}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: chaos-lab
+  labels: {app.kubernetes.io/name: gateway}
+spec:
+  selector: {app.kubernetes.io/name: gateway}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+  namespace: chaos-lab
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: gateway}

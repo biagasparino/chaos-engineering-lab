@@ -1,0 +1,20 @@
+name: pod-kill-inventory
+description: Kill one inventory pod every 20 seconds.
+hypothesis: Kubernetes reschedules killed pods and the gateway's retries hide the gaps, so users keep seeing successful, fast responses.
+tags: [pods, self-healing]
+namespace: chaos-lab
+chaos:
+  type: manifest
+  file: chaos/manifests/pod-kill-inventory.yaml
+  kind: Schedule
+  name: pod-kill-inventory
+phases:
+  steady_seconds: 60
+  chaos_seconds: 120
+  recovery_seconds: 60
+abort:
+  error_ratio_above: 0.5
+slos:
+  - {name: availability}
+  - {name: latency-p95}
+  - {name: full-fidelity, gate: false}

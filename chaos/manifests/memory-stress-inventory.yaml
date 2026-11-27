@@ -1,0 +1,15 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: memory-stress-inventory
+  namespace: chaos-lab
+spec:
+  mode: all
+  selector:
+    namespaces: [chaos-lab]
+    labelSelectors:
+      app.kubernetes.io/name: inventory
+  stressors:
+    memory:
+      workers: 1
+      size: 128MB

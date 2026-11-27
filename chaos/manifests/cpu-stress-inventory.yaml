@@ -1,0 +1,15 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: cpu-stress-inventory
+  namespace: chaos-lab
+spec:
+  mode: all
+  selector:
+    namespaces: [chaos-lab]
+    labelSelectors:
+      app.kubernetes.io/name: inventory
+  stressors:
+    cpu:
+      workers: 2
+      load: 90

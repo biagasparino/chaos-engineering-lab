@@ -1,0 +1,25 @@
+# SLOs measured from the load generator, i.e. from the user's point of view.
+# __WINDOW__ is replaced by chaosctl with the length of the phase being judged.
+slos:
+  - name: availability
+    description: Requests that return a successful response (fallbacks count as success).
+    kind: ratio
+    objective: 99.5
+    period_days: 30
+    good: 'sum(increase(loadgen_requests_total{outcome="success"}[__WINDOW__]))'
+    total: 'sum(increase(loadgen_requests_total[__WINDOW__]))'
+
+  - name: latency-p95
+    description: 95th percentile of end-to-end request latency, in seconds.
+    kind: quantile
+    objective: 0.8
+    period_days: 30
+    query: 'histogram_quantile(0.95, sum by (le) (increase(loadgen_request_duration_seconds_bucket[__WINDOW__])))'
+
+  - name: full-fidelity
+    description: Successful requests served with live data, not the degraded fallback.
+    kind: ratio
+    objective: 95.0
+    period_days: 30
+    good: 'sum(increase(loadgen_requests_total{outcome="success",degraded="false"}[__WINDOW__]))'
+    total: 'sum(increase(loadgen_requests_total[__WINDOW__]))'

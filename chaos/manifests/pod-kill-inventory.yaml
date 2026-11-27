@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: pod-kill-inventory
+  namespace: chaos-lab
+spec:
+  schedule: "@every 20s"
+  type: PodChaos
+  historyLimit: 5
+  concurrencyPolicy: Forbid
+  podChaos:
+    action: pod-kill
+    mode: one
+    selector:
+      namespaces: [chaos-lab]
+      labelSelectors:
+        app.kubernetes.io/name: inventory

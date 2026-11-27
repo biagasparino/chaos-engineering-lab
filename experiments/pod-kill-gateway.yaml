@@ -1,0 +1,19 @@
+name: pod-kill-gateway
+description: Kill half of the gateway pods at once.
+hypothesis: With three replicas and a Service in front, losing half of the gateway pods costs at most a few in-flight requests.
+tags: [pods, self-healing]
+namespace: chaos-lab
+chaos:
+  type: manifest
+  file: chaos/manifests/pod-kill-gateway.yaml
+  kind: PodChaos
+  name: pod-kill-gateway
+phases:
+  steady_seconds: 60
+  chaos_seconds: 90
+  recovery_seconds: 60
+abort:
+  error_ratio_above: 0.5
+slos:
+  - {name: availability}
+  - {name: latency-p95}

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chaos-lab
+  labels:
+    # Guard rail: chaosctl refuses to inject faults anywhere without this label.
+    chaos-lab/allowed: "true"
+  annotations:
+    # Chaos Mesh (enableFilterNamespace=true) only injects into annotated namespaces.
+    chaos-mesh.org/inject: enabled

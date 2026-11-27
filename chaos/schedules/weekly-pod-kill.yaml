@@ -1,0 +1,18 @@
+# Optional: keep a little chaos running continuously (apply by hand; not used by CI).
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: background-pod-kill
+  namespace: chaos-lab
+spec:
+  schedule: "*/15 * * * *"
+  type: PodChaos
+  historyLimit: 3
+  concurrencyPolicy: Forbid
+  podChaos:
+    action: pod-kill
+    mode: one
+    selector:
+      namespaces: [chaos-lab]
+      labelSelectors:
+        app.kubernetes.io/name: inventory

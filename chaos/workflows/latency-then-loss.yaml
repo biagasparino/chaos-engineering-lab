@@ -1,0 +1,38 @@
+# Optional Chaos Mesh Workflow: latency, then packet loss, one after the other.
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Workflow
+metadata:
+  name: latency-then-loss
+  namespace: chaos-lab
+spec:
+  entry: entry
+  templates:
+    - name: entry
+      templateType: Serial
+      deadline: 8m
+      children: [latency, pause, loss]
+    - name: latency
+      templateType: NetworkChaos
+      deadline: 2m
+      networkChaos:
+        action: delay
+        mode: all
+        selector:
+          namespaces: [chaos-lab]
+          labelSelectors: {app.kubernetes.io/name: inventory}
+        delay: {latency: 300ms}
+        direction: to
+    - name: pause
+      templateType: Suspend
+      deadline: 1m
+    - name: loss
+      templateType: NetworkChaos
+      deadline: 2m
+      networkChaos:
+        action: loss
+        mode: all
+        selector:
+          namespaces: [chaos-lab]
+          labelSelectors: {app.kubernetes.io/name: inventory}
+        loss: {loss: "30"}
+        direction: to

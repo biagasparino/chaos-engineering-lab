@@ -1,0 +1,98 @@
+name: Chaos experiments
+
+on:
+  schedule:
+    - cron: "0 5 * * *"          # nightly, 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: "Experiment name, or 'all'"
+        default: all
+      duration_scale:
+        description: "Shrink phases for a quick smoke run (1 = full length, 0.25 = a quarter)"
+        default: "1"
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: chaos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chaos:
+    name: Run experiments on kind
+    # On pull requests this only runs when the "run-chaos" label is present.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-chaos')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: azure/setup-helm@v4
+
+      - name: Create the kind cluster (1 control-plane + 3 workers)
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: chaos-lab
+          config: kind/kind-config.yaml
+
+      - name: Build and load the app image
+        run: |
+          docker build -t chaos-lab/shop:local app
+          kind load docker-image chaos-lab/shop:local --name chaos-lab
+
+      - name: Deploy the target system
+        run: |
+          kubectl apply -k k8s
+          kubectl -n chaos-lab rollout status deploy/inventory deploy/gateway deploy/loadgen deploy/prometheus --timeout=240s
+
+      - name: Install Chaos Mesh
+        run: ./scripts/install-chaos-mesh.sh
+
+      - name: Install chaosctl
+        run: pip install -e runner
+
+      - name: Let the load generator build up a baseline
+        run: sleep 60
+
+      - name: Run experiments
+        env:
+          EXPERIMENT: ${{ github.event.inputs.experiment || 'all' }}
+          SCALE: ${{ github.event.inputs.duration_scale || '1' }}
+        run: |
+          kubectl -n chaos-lab port-forward svc/prometheus 9090:9090 >/dev/null 2>&1 &
+          sleep 3
+          if [ "$EXPERIMENT" = "all" ]; then target="--all"; else target="$EXPERIMENT"; fi
+          chaosctl run $target \
+            --prom-url http://localhost:9090 \
+            --report-dir reports \
+            --duration-scale "$SCALE" \
+            --fail-on-breach
+
+      - name: Summarise impact on the SLOs
+        if: always()
+        run: |
+          if [ -d reports ]; then chaosctl summarize --report-dir reports >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Collect cluster state on failure
+        if: failure()
+        run: |
+          mkdir -p reports/debug
+          kubectl -n chaos-lab get pods -o wide > reports/debug/pods.txt || true
+          kubectl -n chaos-lab get events --sort-by=.lastTimestamp > reports/debug/events.txt || true
+          kubectl -n chaos-mesh get pods > reports/debug/chaos-mesh.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-reports
+          path: reports/
+          if-no-files-found: ignore

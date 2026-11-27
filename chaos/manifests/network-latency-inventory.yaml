@@ -1,0 +1,17 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: network-latency-inventory
+  namespace: chaos-lab
+spec:
+  action: delay
+  mode: all
+  selector:
+    namespaces: [chaos-lab]
+    labelSelectors:
+      app.kubernetes.io/name: inventory
+  delay:
+    latency: 300ms
+    jitter: 50ms
+    correlation: "25"
+  direction: to
